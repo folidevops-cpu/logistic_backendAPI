@@ -4,7 +4,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.user import UserCreate, UserResponse, Token, UserLogin
+from app.schemas.user import UserCreate, UserResponse, Token, UserLogin, LoginResponse
 from app.crud.user import create_user, authenticate_user, get_user_by_email
 from app.auth.security import create_access_token
 from app.config import settings
@@ -26,9 +26,9 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
     user = create_user(db, user_in=user_in)
     return user
 
-@router.post("/login", response_model=Token)
+@router.post("/login", response_model=LoginResponse)
 def login(user_credentials: UserLogin, db: Session = Depends(get_db)):
-    """Login user and return access token"""
+    """Login user and return access token with user info"""
     user = authenticate_user(db, email=user_credentials.email, password=user_credentials.password)
     if not user:
         raise HTTPException(
@@ -41,7 +41,11 @@ def login(user_credentials: UserLogin, db: Session = Depends(get_db)):
     access_token = create_access_token(
         data={"sub": str(user.id)}, expires_delta=access_token_expires
     )
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {
+        "access_token": access_token, 
+        "token_type": "bearer",
+        "user": user
+    }
 
 @router.post("/token", response_model=Token)
 def login_for_access_token(
